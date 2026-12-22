@@ -1,53 +1,98 @@
-import { products } from "../data/store.js";
+import { ProductModel } from '../models/product.model.js';
 
-export const productsRepository = {
-  async findAll({ category, storage, allergenFree, cert } = {}) {
-    let result = [...products];
+function normalizeAllergenFree(allergenFree) {
+  if (!allergenFree) return [];
+  return String(allergenFree)
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+}
 
-    if (category) {
-      result = result.filter((p) => p.category === category);
-    }
-    if (storage) {
-      result = result.filter((p) => p.storage === storage);
-    }
-    if (cert) {
-      result = result.filter((p) => p.certifications.includes(cert));
-    }
-    if (allergenFree) {
-      const excluded = String(allergenFree)
-        .split(",")
-        .map((s) => s.trim().toLowerCase())
-        .filter(Boolean);
+function toDomain(doc) {
+  if (!doc) return null;
+  const obj = typeof doc.toJSON === 'function' ? doc.toJSON() : doc;
+  return {
+    id: obj.id ?? obj._id,
+    name: obj.name,
+    category: obj.category,
+    priceCents: obj.priceCents,
+    currency: obj.currency ?? 'EUR',
+    stock: obj.stock,
+    storage: obj.storage,
+    shelfLifeDays: obj.shelfLifeDays ?? 30,
+    certifications: obj.certifications ?? [],
+    allergens: obj.allergens ?? [],
+    nutritionPer100g: obj.nutritionPer100g ?? null
+  };
+}
 
-      result = result.filter((p) =>
-        excluded.every(
-          (a) => !p.allergens.map((x) => x.toLowerCase()).includes(a),
-        ),
+function buildFilter({ category, storage, allergenFree, cert } = {}) {
+  const filter = {};
+
+  if (category) filter.category = category;
+  if (storage) filter.storage = storage;
+  if (cert) filter.certifications = cert;
+
+  const excluded = normalizeAllergenFree(allergenFree);
+  if (excluded.length > 0) {
+    filter.allergens = { $nin: excluded };
+  }
+
+  return filter;
+}
+
+export function createProductsRepository(model = ProductModel) {
+  return {
+    async findAll(filters = {}) {
+      const query = model.find(buildFilter(filters));
+      const docs =
+        typeof query.sort === 'function'
+          ? await query.sort({ createdAt: -1 })
+          : await query;
+      return docs.map(toDomain);
+    },
+
+    async findById(id) {
+      const doc = await model.findById(id);
+      return toDomain(doc);
+    },
+
+    async create(product) {
+      const normalized = {
+        _id: product.id,
+        ...product,
+        allergens: (product.allergens ?? []).map((a) => String(a).toLowerCase())
+      };
+      const created = await model.create(normalized);
+      return toDomain(created);
+    },
+
+    async updateStock(id, delta) {
+      const query = { _id: id };
+      if (delta < 0) {
+        query.stock = { $gte: Math.abs(delta) };
+      }
+
+      const updated = await model.findOneAndUpdate(
+        query,
+        { $inc: { stock: delta } },
+        { new: true, runValidators: true }
       );
+
+      if (updated) {
+        return { conflict: false, product: toDomain(updated) };
+      }
+
+      const existingQuery = model.findById(id);
+      const existing =
+        typeof existingQuery?.select === 'function'
+          ? await existingQuery.select('stock').lean()
+          : await existingQuery;
+
+      if (!existing) return null;
+      return { conflict: true, available: existing.stock };
     }
+  };
+}
 
-    return result;
-  },
-
-  async findById(id) {
-    return products.find((p) => p.id === id) ?? null;
-  },
-
-  async create(product) {
-    products.push(product);
-    return product;
-  },
-
-  async updateStock(id, delta) {
-    const product = products.find((p) => p.id === id);
-    if (!product) return null;
-
-    const nextStock = product.stock + delta;
-    if (nextStock < 0) {
-      return { conflict: true, available: product.stock };
-    }
-
-    product.stock = nextStock;
-    return { conflict: false, product };
-  },
-};
+export const productsRepository = createProductsRepository();
