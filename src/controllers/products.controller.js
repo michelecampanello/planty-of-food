@@ -1,97 +1,51 @@
-import crypto from "node:crypto";
-import { products } from "../data/store.js";
+import { productsService } from "../services/products.service.js";
+import { DomainError } from "../services/orders.service.js";
 
-export function listProducts(req, res) {
-  const { category, storage, allergenFree, cert } = req.query;
-
-  let result = [...products];
-
-  if (category) {
-    result = result.filter((p) => p.category === category);
-  }
-  if (storage) {
-    result = result.filter((p) => p.storage === storage);
-  }
-  if (cert) {
-    result = result.filter((p) => p.certifications.includes(cert));
-  }
-  if (allergenFree) {
-    const excluded = String(allergenFree)
-      .split(",")
-      .map((s) => s.trim().toLowerCase())
-      .filter(Boolean);
-
-    result = result.filter((p) =>
-      excluded.every(
-        (a) => !p.allergens.map((x) => x.toLowerCase()).includes(a),
-      ),
-    );
-  }
-
-  res.json({ data: result, count: result.length });
-}
-
-export function getProductById(req, res) {
-  const product = products.find((p) => p.id === req.params.id);
-  if (!product) {
-    return res.status(404).json({ error: "Prodotto non trovato" });
-  }
-  res.json({ data: product });
-}
-
-export function createProduct(req, res) {
-  const {
-    name,
-    category,
-    priceCents,
-    stock = 0,
-    storage = "ambient",
-    shelfLifeDays = 30,
-    certifications = [],
-    allergens = [],
-    nutritionPer100g = null,
-  } = req.body;
-
-  if (!name || !category || !Number.isInteger(priceCents) || priceCents <= 0) {
-    return res.status(400).json({
-      error: "Campi obbligatori: name, category, priceCents (intero > 0)",
+function handleDomainError(res, next, err) {
+  if (err instanceof DomainError) {
+    return res.status(err.status).json({
+      error: err.message,
+      ...(err.details ? err.details : {}),
     });
   }
-
-  const created = {
-    id: `prod-${crypto.randomUUID().slice(0, 8)}`,
-    name: String(name).trim(),
-    category: String(category).trim(),
-    priceCents,
-    currency: "EUR",
-    stock: Number(stock) || 0,
-    storage,
-    shelfLifeDays: Number(shelfLifeDays) || 30,
-    certifications: Array.isArray(certifications) ? certifications : [],
-    allergens: Array.isArray(allergens) ? allergens : [],
-    nutritionPer100g,
-  };
-
-  products.push(created);
-  res.status(201).json({ data: created });
+  next(err);
 }
 
-export function updateProductStock(req, res) {
-  const product = products.find((p) => p.id === req.params.id);
-  if (!product) {
-    return res.status(404).json({ error: "Prodotto non trovato" });
+export async function listProducts(req, res, next) {
+  try {
+    const data = await productsService.listProducts(req.query);
+    res.json({ data, count: data.length });
+  } catch (err) {
+    next(err);
   }
+}
 
-  const { delta } = req.body;
-  if (!Number.isInteger(delta)) {
-    return res.status(400).json({ error: "delta deve essere un intero" });
+export async function getProductById(req, res, next) {
+  try {
+    const data = await productsService.getProductById(req.params.id);
+    res.json({ data });
+  } catch (err) {
+    handleDomainError(res, next, err);
   }
+}
 
-  const nextStock = product.stock + delta;
-  if (nextStock < 0) {
-    return res.status(409).json({ error: "Stock insufficiente" });
+export async function createProduct(req, res, next) {
+  try {
+    const data = await productsService.createProduct(req.body);
+    res.status(201).json({ data });
+  } catch (err) {
+    handleDomainError(res, next, err);
   }
+}
 
-  product.stock = nextStock;
-  res.json({ data: product });
+export async function updateProductStock(req, res, next) {
+  try {
+    const data = await productsService.updateProductStock(
+      req.params.id,
+      req.body?.delta,
+    );
+    res.json({ data });
+  } catch (err) {
+    handleDomainError(res, next, err);
+  }
 }

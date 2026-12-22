@@ -2,9 +2,10 @@ import express from 'express';
 import productsRouter from './routes/products.routes.js';
 import ordersRouter from './routes/orders.routes.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import "dotenv/config"
 
-const app = express();
 const PORT = process.env.PORT || 3000;
+const app = express();
 
 app.use(express.json());
 
