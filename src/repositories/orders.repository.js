@@ -26,12 +26,12 @@ export function createOrdersRepository({
   productModel = ProductModel
 } = {}) {
   return {
-    async findAll() {
-      const docs = await orderModel.find().sort({ createdAt: -1 });
+    async findAll(filter) {
+      const docs = await orderModel.find(filter).sort({ createdAt: -1 });
       return docs.map(toOrderDomain);
     },
 
-    async createOrderAtomic({ customerEmail, items, deliverySlot = null }) {
+    async createOrderAtomic({ userId, customerEmail, items, deliverySlot = null }) {
       const session = await connection.startSession();
       let createdOrder = null;
 
@@ -101,6 +101,7 @@ export function createOrdersRepository({
             [
               {
                 _id: `ord-${crypto.randomUUID().slice(0, 8)}`,
+                userId,
                 customerEmail: customerEmail.trim().toLowerCase(),
                 status: 'pending_payment',
                 items: resolvedItems,

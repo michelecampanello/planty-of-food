@@ -2,9 +2,9 @@ import { ordersService as defaultService } from '../services/orders.service.js';
 
 export function createOrdersController(service = defaultService) {
   return {
-    async listOrders(_req, res, next) {
+    async listOrders(req, res, next) {
       try {
-        const data = await service.listOrders();
+        const data = await service.listOrders(req.user);
         res.json({ data, count: data.length });
       } catch (err) {
         next(err);
@@ -13,7 +13,7 @@ export function createOrdersController(service = defaultService) {
 
     async createOrder(req, res, next) {
       try {
-        const order = await service.createOrder(req.body);
+        const order = await service.createOrder(req.body, req.user);
         res.status(201).json({ data: order });
       } catch (err) {
         next(err);

@@ -1,3 +1,5 @@
+import authRouter from './routes/auth.routes.js';
+import { User } from './models/user.model.js';
 import "dotenv/config"
 import express from 'express';
 import { connectMongo } from './config/db.js';
@@ -14,6 +16,7 @@ app.get('/health', (_req, res) => {
   res.json({ status: 'ok', service: 'planty-of-food', db: 'mongodb' });
 });
 
+app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/products', productsRouter);
 app.use('/api/v1/orders', ordersRouter);
 
@@ -25,6 +28,7 @@ app.use(errorHandler);
 
 async function start() {
   await connectMongo();
+  await User.init();
   app.listen(PORT, () => {
     console.log(`Server in ascolto su http://localhost:${PORT}`);
   });

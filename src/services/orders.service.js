@@ -21,18 +21,15 @@ export function calculateColdChainFee(items) {
 
 export function createOrdersService(repo = defaultRepo) {
   return {
-    listOrders() {
-      return repo.findAll();
+    listOrders(user) {
+      return repo.findAll(user.role === "admin" ? {} : { userId: user.id });
     },
 
-    createOrder(input = {}) {
-      if (!input?.customerEmail || typeof input.customerEmail !== "string") {
-        throw new DomainError(400, "customerEmail è obbligatorio");
-      }
-      if (!Array.isArray(input.items) || input.items.length === 0) {
+    createOrder(input, user) {
+      if (!Array.isArray(input?.items) || input?.items.length === 0) {
         throw new DomainError(400, "items deve essere un array non vuoto");
       }
-      return repo.createOrderAtomic(input);
+      return repo.createOrderAtomic({ ...input, userId: user.id, customerEmail: user.email });
     },
   };
 }

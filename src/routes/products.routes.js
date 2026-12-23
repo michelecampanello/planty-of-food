@@ -1,3 +1,4 @@
+import { requireUser, requireAdmin } from '../middleware/auth.js';
 import { Router } from 'express';
 import {
   listProducts,
@@ -12,9 +13,9 @@ const router = Router();
 
 router.get('/', listProducts);
 router.get('/:id', getProductById);
-router.post('/', createProduct);
-router.patch('/:id/stock', updateProductStock);
-router.patch('/:id', updateProduct);
-router.delete('/:id', deleteProduct);
+router.post('/', requireUser, requireAdmin, createProduct);
+router.patch('/:id/stock', requireUser, requireAdmin, updateProductStock);
+router.patch('/:id', requireUser, requireAdmin, updateProduct);
+router.delete('/:id', requireUser, requireAdmin, deleteProduct);
 
 export default router;
