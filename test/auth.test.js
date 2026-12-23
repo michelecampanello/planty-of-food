@@ -1,3 +1,5 @@
+import { issueAdminInvite } from '../src/services/auth.service.js';
+import { productsRepository } from '../src/repositories/products.repository.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
@@ -20,11 +22,25 @@ test('autenticazione e autorizzazioni HTTP', async t => {
     }
   }));
   t.mock.method(User, 'updateOne', async (filter, update) => {
+    if (filter._id !== user.id || (filter.role && filter.role !== user.role)) return { matchedCount: 0 };
     if (update.$set) user.set(update.$set);
     if (update.$unset && filter.tokenHash === user.tokenHash) user.tokenHash = undefined;
+    return { matchedCount: 1 };
+  });
+  t.mock.method(User, 'findOneAndUpdate', async (filter, update) => {
+    if (filter._id !== user.id || filter.role !== user.role ||
+        filter.tokenHash !== user.tokenHash || !(user.expiresAt > filter.expiresAt.$gt) ||
+        filter.adminInviteHash !== user.adminInviteHash ||
+        !(user.adminInviteExpiresAt > filter.adminInviteExpiresAt.$gt)) return null;
+    user.set(update.$set);
+    for (const key of Object.keys(update.$unset)) user.set(key, undefined);
+    return user;
   });
   const list = t.mock.method(ordersRepository, 'findAll', async () => []);
   const create = t.mock.method(ordersRepository, 'createOrderAtomic', async () => ({}));
+  t.mock.method(ordersRepository, 'findOne', async filter => filter);
+  t.mock.method(ordersRepository, 'updateOrderAtomic', async (filter, changes) => ({ ...filter, ...changes }));
+  const remove = t.mock.method(ordersRepository, 'deleteOrderAtomic', async () => {});
   const app = express();
   app.use(express.json());
   app.use('/auth', auth);
@@ -35,9 +51,9 @@ test('autenticazione e autorizzazioni HTTP', async t => {
   t.after(() => server.close());
   await once(server, 'listening');
   let token;
-  async function request(path, status, body) {
+  async function request(path, status, body, method = body ? 'POST' : 'GET') {
     const response = await fetch('http://127.0.0.1:' + server.address().port + path, {
-      method: body ? 'POST' : 'GET',
+      method,
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
       body: JSON.stringify(body)
     });
@@ -51,6 +67,10 @@ test('autenticazione e autorizzazioni HTTP', async t => {
   }
   const input = { email: ' Test@example.org ', password: 'una lunga frase di prova', role: 'admin' };
   await request('/orders', 401);
+  t.mock.method(productsRepository, 'findBySlug', async slug => slug === 'tofu' ? { slug } : null);
+  assert.deepEqual(await request('/products/slug/tofu', 200), { slug: 'tofu' });
+  await request('/products/slug/assente', 404);
+  await request('/products/slug/tofu--bio', 400);
   assert.deepEqual(await request('/products?storage=invalid', 400), ['storage']);
   assert.deepEqual(await request('/auth/login', 400, { ...input, email: 'test' }), ['email']);
   await request('/auth/register', 400, { ...input, password: 'breve' });
@@ -66,12 +86,33 @@ test('autenticazione e autorizzazioni HTTP', async t => {
   }), ['items.1.quantity']);
   assert.equal(create.mock.callCount(), 0);
   await request('/orders', 200);
-  assert.deepEqual(list.mock.calls[0].arguments[0], { userId: user.id });
+  assert.deepEqual(list.mock.calls[0].arguments[0], { $or: [{ userId: user.id }, { userIds: user.id }] });
   await request('/orders', 201, { items: [{ productId: 'prod-1', quantity: 1 }], customerEmail: 'altro@example.org', userId: 'altro' });
   const order = create.mock.calls[0].arguments[0];
   assert.equal(order.userId, user.id);
   assert.equal(order.customerEmail, profile.email);
-  user.role = 'admin';
+  const path = '/orders/ord-1';
+  assert.equal((await request(path, 200))._id, 'ord-1');
+  assert.deepEqual(await request(path, 400, { userIds: ['invalid'] }, 'PATCH'), ['userIds.0']);
+  assert.deepEqual(await request(path, 200, { userIds: [] }, 'PATCH'), {
+    _id: 'ord-1', userId: user.id, userIds: []
+  });
+  await request(path, 204, undefined, 'DELETE');
+  assert.deepEqual(remove.mock.calls[0].arguments[0], { _id: 'ord-1', userId: user.id });
+  const promote = '/auth/become-admin';
+  await request(promote, 400, { code: 'breve' });
+  const expired = await issueAdminInvite(user.id);
+  user.adminInviteExpiresAt = new Date(0);
+  await request(promote, 403, { code: expired });
+  const code = await issueAdminInvite(user.id);
+  assert.notEqual(user.adminInviteHash, code);
+  await request(promote, 403, { code: expired });
+  assert.equal(user.role, 'customer');
+  assert.equal((await request(promote, 200, { code })).role, 'admin');
+  assert.equal(user.adminInviteHash, undefined);
+  await request(promote, 401, { code });
+  token = (await request('/auth/login', 200, input)).token;
+  await request(promote, 403, { code });
   assert.deepEqual(await request('/products', 400, {
     name: ' ', category: 'Tofu', priceCents: -1, stock: 1.5
   }), ['name', 'priceCents', 'stock']);

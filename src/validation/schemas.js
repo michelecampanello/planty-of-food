@@ -4,6 +4,7 @@ z.config(z.locales.it());
 const text = z.string().trim().min(1);
 const positiveInt = z.int().positive();
 const storage = z.enum(['ambient', 'refrigerated', 'frozen']);
+export const productSlug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug non valido');
 export const productId = text.regex(/^[a-zA-Z0-9_-]+$/, 'Identificativo prodotto non valido');
 
 export const loginSchema = z.object({
@@ -45,6 +46,16 @@ export const filtersSchema = z.strictObject({
 });
 
 export const orderSchema = z.object({
+  userIds: z.array(z.string().regex(/^[a-fA-F0-9]{24}$/, "ID utente non valido").toLowerCase()).optional(),
   items: z.array(z.strictObject({ productId, quantity: positiveInt })).min(1),
   deliverySlot: text.nullish()
+});
+
+export const orderId = text.regex(/^ord-[a-zA-Z0-9_-]+$/, 'ID ordine non valido');
+export const updateOrderSchema = orderSchema.partial().strict().refine(
+  data => Object.keys(data).length > 0, 'Specificare almeno un campo da modificare'
+);
+
+export const adminInviteSchema = z.strictObject({
+  code: z.string().regex(/^[a-f0-9]{64}$/, 'Formato del codice non valido')
 });

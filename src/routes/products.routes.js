@@ -3,6 +3,7 @@ import { Router } from 'express';
 import {
   listProducts,
   getProductById,
+  getProductBySlug,
   createProduct,
   updateProductStock,
   updateProduct,
@@ -12,6 +13,7 @@ import {
 const router = Router();
 
 router.get('/', listProducts);
+router.get('/slug/:slug', getProductBySlug);
 router.get('/:id', getProductById);
 router.post('/', requireUser, requireAdmin, createProduct);
 router.patch('/:id/stock', requireUser, requireAdmin, updateProductStock);

@@ -1,3 +1,4 @@
+import { initializeProductSlugs } from './repositories/products.repository.js';
 import authRouter from './routes/auth.routes.js';
 import { User } from './models/user.model.js';
 import "dotenv/config"
@@ -29,6 +30,7 @@ app.use(errorHandler);
 async function start() {
   await connectMongo();
   await User.init();
+  await initializeProductSlugs();
   app.listen(PORT, () => {
     console.log(`Server in ascolto su http://localhost:${PORT}`);
   });

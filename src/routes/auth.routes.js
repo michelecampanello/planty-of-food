@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { requireUser } from '../middleware/auth.js';
-import { register, login, logout, profile } from '../services/auth.service.js';
+import { register, login, logout, profile, becomeAdmin } from '../services/auth.service.js';
 
 const router = Router();
 
@@ -19,6 +19,10 @@ router.get('/me', requireUser, (req, res) => {
 router.post('/logout', requireUser, async (req, res) => {
   await logout(req.user);
   res.sendStatus(204);
+});
+
+router.post('/become-admin', requireUser, async (req, res) => {
+  res.json({ data: await becomeAdmin(req.user, req.body) });
 });
 
 export default router;

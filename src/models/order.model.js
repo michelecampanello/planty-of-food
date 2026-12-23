@@ -19,6 +19,7 @@ const orderSchema = new mongoose.Schema(
   {
     _id: { type: String, required: true }, // es. 'ord-<uuid>'
     userId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
+    userIds: { type: [mongoose.Schema.Types.ObjectId], index: true },
     customerEmail: { type: String, required: true, trim: true, lowercase: true },
     status: {
       type: String,

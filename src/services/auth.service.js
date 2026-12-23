@@ -1,4 +1,4 @@
-import { loginSchema, registerSchema } from '../validation/schemas.js';
+import { adminInviteSchema, loginSchema, registerSchema } from '../validation/schemas.js';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { User } from '../models/user.model.js';
@@ -46,4 +46,35 @@ export async function authenticate(header) {
 export function logout(user) {
   return User.updateOne({ _id: user.id, tokenHash: user.tokenHash },
     { $unset: { tokenHash: 1, expiresAt: 1 } });
+}
+
+export async function issueAdminInvite(userId) {
+  const code = randomBytes(32).toString('hex');
+  const result = await User.updateOne(
+    { _id: userId, role: 'customer' },
+    { $set: {
+      adminInviteHash: digest(code),
+      adminInviteExpiresAt: new Date(Date.now() + 15 * 60_000)
+    } }
+  );
+  if (!result.matchedCount) throw new DomainError(404, 'Cliente non trovato');
+  return code;
+}
+
+export async function becomeAdmin(user, body) {
+  const { code } = adminInviteSchema.parse(body);
+  const now = new Date();
+  const promoted = await User.findOneAndUpdate({
+    _id: user.id,
+    role: 'customer',
+    tokenHash: user.tokenHash,
+    expiresAt: { $gt: now },
+    adminInviteHash: digest(code),
+    adminInviteExpiresAt: { $gt: now }
+  }, {
+    $set: { role: 'admin' },
+    $unset: { adminInviteHash: 1, adminInviteExpiresAt: 1, tokenHash: 1, expiresAt: 1 }
+  }, { new: true });
+  if (!promoted) throw new DomainError(403, 'Invito non valido o scaduto');
+  return profile(promoted);
 }

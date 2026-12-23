@@ -1,4 +1,4 @@
-import { orderSchema } from '../validation/schemas.js';
+import { orderSchema, orderId, updateOrderSchema } from '../validation/schemas.js';
 import { ordersRepository as defaultRepo } from "../repositories/orders.repository.js";
 
 const COLD_CHAIN_FEE_CENTS = 450;
@@ -21,9 +21,32 @@ export function calculateColdChainFee(items) {
 }
 
 export function createOrdersService(repo = defaultRepo) {
+  function access(user, write = false) {
+    if (user.role === 'admin') return {};
+    const owner = { userId: user.id };
+    return write ? owner : { $or: [owner, { userIds: user.id }] };
+  }
+
   return {
     listOrders(user) {
-      return repo.findAll(user.role === "admin" ? {} : { userId: user.id });
+      return repo.findAll(access(user));
+    },
+
+    async getOrder(id, user) {
+      const order = await repo.findOne({ _id: orderId.parse(id), ...access(user) });
+      if (!order) throw new DomainError(404, 'Ordine non trovato');
+      return order;
+    },
+
+    updateOrder(id, input, user) {
+      return repo.updateOrderAtomic(
+        { _id: orderId.parse(id), ...access(user, true) },
+        updateOrderSchema.parse(input)
+      );
+    },
+
+    deleteOrder(id, user) {
+      return repo.deleteOrderAtomic({ _id: orderId.parse(id), ...access(user, true) });
     },
 
     createOrder(input, user) {

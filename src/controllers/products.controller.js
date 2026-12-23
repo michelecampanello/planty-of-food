@@ -20,6 +20,11 @@ export function createProductsController(service = defaultService) {
       }
     },
 
+    async getProductBySlug(req, res) {
+      const data = await service.getProductBySlug(req.params.slug);
+      res.json({ data });
+    },
+
     async createProduct(req, res, next) {
       try {
         const data = await service.createProduct(req.body);
@@ -64,6 +69,7 @@ export function createProductsController(service = defaultService) {
 export const {
   listProducts,
   getProductById,
+  getProductBySlug,
   createProduct,
   updateProductStock,
   updateProduct,

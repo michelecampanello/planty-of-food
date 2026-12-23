@@ -1,3 +1,4 @@
+import { withProductSlug } from '../services/productSlug.js';
 import { ProductModel } from '../models/product.model.js';
 
 function normalizeAllergenFree(allergenFree) {
@@ -13,6 +14,7 @@ function toDomain(doc) {
   const obj = typeof doc.toJSON === 'function' ? doc.toJSON() : doc;
   return {
     id: obj.id ?? obj._id,
+    slug: obj.slug,
     name: obj.name,
     category: obj.category,
     priceCents: obj.priceCents,
@@ -55,6 +57,10 @@ export function createProductsRepository(model = ProductModel) {
     async findById(id) {
       const doc = await model.findById(id);
       return toDomain(doc);
+    },
+
+    async findBySlug(slug) {
+      return toDomain(await model.findOne({ slug }));
     },
 
     async create(product) {
@@ -106,3 +112,15 @@ export function createProductsRepository(model = ProductModel) {
 }
 
 export const productsRepository = createProductsRepository();
+
+export async function initializeProductSlugs(model = ProductModel) {
+  await model.init();
+  const missing = { slug: { $in: [null, ''] } };
+  const products = model.find(missing).select('name').lean().cursor();
+  for await (const { _id, name } of products) {
+    // Solo la migrazione può valorizzare lo slug immutabile dei prodotti esistenti.
+    await withProductSlug(name, slug => model.collection.updateOne(
+      { _id, ...missing }, { $set: { slug } }
+    ));
+  }
+}

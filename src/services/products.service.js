@@ -1,5 +1,6 @@
+import { withProductSlug } from './productSlug.js';
 import {
-  createProductSchema, updateProductSchema, filtersSchema, productId, stockSchema
+  createProductSchema, updateProductSchema, filtersSchema, productId, productSlug, stockSchema
 } from '../validation/schemas.js';
 import crypto from 'node:crypto';
 import { productsRepository as defaultRepo } from '../repositories/products.repository.js';
@@ -19,8 +20,16 @@ export function createProductsService(repo = defaultRepo) {
       return product;
     },
 
+    async getProductBySlug(slug) {
+      const product = await repo.findBySlug(productSlug.parse(slug));
+      if (!product) throw new DomainError(404, 'Prodotto non trovato');
+      return product;
+    },
+
     async createProduct(input = {}) {
-      return repo.create({
+      const data = createProductSchema.parse(input);
+      return withProductSlug(data.name, slug => repo.create({
+        slug,
         id: `prod-${crypto.randomUUID().slice(0, 8)}`,
         currency: 'EUR',
         stock: 0,
@@ -29,8 +38,8 @@ export function createProductsService(repo = defaultRepo) {
         certifications: [],
         allergens: [],
         nutritionPer100g: null,
-        ...createProductSchema.parse(input)
-      });
+        ...data
+      }));
     },
 
     async updateProduct(id, input) {

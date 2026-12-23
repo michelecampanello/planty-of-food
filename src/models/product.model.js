@@ -12,6 +12,7 @@ const nutritionSchema = new mongoose.Schema(
 const productSchema = new mongoose.Schema(
   {
     _id: { type: String, required: true }, // es. 'prod-1' o 'prod-<uuid>'
+    slug: { type: String, required: true, immutable: true },
     name: { type: String, required: true, trim: true },
     category: { type: String, required: true, trim: true, index: true },
     priceCents: { type: Number, required: true, min: 1 },
@@ -41,5 +42,10 @@ const productSchema = new mongoose.Schema(
     },
   },
 );
+
+productSchema.index({ slug: 1 }, {
+  unique: true,
+  partialFilterExpression: { slug: { $type: 'string' } }
+});
 
 export const ProductModel = mongoose.model("Product", productSchema);

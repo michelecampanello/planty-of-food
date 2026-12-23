@@ -5,6 +5,8 @@ const userSchema = new mongoose.Schema({
   salt: { type: String, required: true, select: false },
   passwordHash: { type: Buffer, required: true, select: false },
   role: { type: String, enum: ['customer', 'admin'], default: 'customer' },
+  adminInviteHash: { type: String, select: false },
+  adminInviteExpiresAt: { type: Date, select: false },
   tokenHash: { type: String, index: true, select: false },
   expiresAt: Date
 });
