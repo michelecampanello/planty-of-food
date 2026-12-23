@@ -33,7 +33,7 @@ export function createProductsController(service = defaultService) {
       try {
         const data = await service.updateProductStock(
           req.params.id,
-          req.body?.delta,
+          req.body,
         );
         res.json({ data });
       } catch (err) {

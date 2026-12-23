@@ -67,6 +67,16 @@ export function createProductsRepository(model = ProductModel) {
       return toDomain(created);
     },
 
+    async update(id, changes) {
+      return toDomain(await model.findByIdAndUpdate(id, { $set: changes }, {
+        new: true, runValidators: true
+      }));
+    },
+
+    async remove(id) {
+      return model.findByIdAndDelete(id);
+    },
+
     async updateStock(id, delta) {
       const query = { _id: id };
       if (delta < 0) {

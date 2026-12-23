@@ -1,6 +1,14 @@
+import { z } from 'zod';
 import { DomainError } from '../services/orders.service.js';
 
 export function errorHandler(err, _req, res, _next) {
+  if (err instanceof z.ZodError) {
+    const fields = err.issues.map(issue => ({
+      field: issue.path.join('.') || issue.keys?.join(', ') || 'richiesta',
+      message: issue.message
+    }));
+    return res.status(400).json({ error: 'Dati non validi', fields });
+  }
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({ error: 'JSON non valido' });
   }

@@ -1,0 +1,50 @@
+import { z } from 'zod';
+
+z.config(z.locales.it());
+const text = z.string().trim().min(1);
+const positiveInt = z.int().positive();
+const storage = z.enum(['ambient', 'refrigerated', 'frozen']);
+export const productId = text.regex(/^[a-zA-Z0-9_-]+$/, 'Identificativo prodotto non valido');
+
+export const loginSchema = z.object({
+  email: z.string().trim().max(254).toLowerCase().pipe(z.email()),
+  password: z.string().min(1).max(256)
+});
+export const registerSchema = loginSchema.extend({
+  password: loginSchema.shape.password.refine(value => [...value].length >= 15,
+    'La password deve contenere almeno 15 caratteri')
+});
+
+const nutrient = z.number().nonnegative();
+const product = z.strictObject({
+  name: text,
+  category: text,
+  priceCents: positiveInt,
+  storage: storage.optional(),
+  shelfLifeDays: positiveInt.optional(),
+  certifications: z.array(text).optional(),
+  allergens: z.array(text.toLowerCase()).optional(),
+  nutritionPer100g: z.strictObject({
+    kcal: nutrient,
+    proteinG: nutrient,
+    fiberG: nutrient
+  }).nullish()
+});
+
+export const createProductSchema = product.extend({ stock: z.int().nonnegative().optional() });
+export const updateProductSchema = product.partial().refine(
+  data => Object.keys(data).length > 0, 'Specificare almeno un campo da modificare'
+);
+export const stockSchema = z.strictObject({ delta: z.int() });
+export const filtersSchema = z.strictObject({
+  category: text.optional(),
+  storage: storage.optional(),
+  cert: text.optional(),
+  allergenFree: text.refine(value => value.split(',').every(item => item.trim()),
+    'Specificare allergeni separati da virgole').optional()
+});
+
+export const orderSchema = z.object({
+  items: z.array(z.strictObject({ productId, quantity: positiveInt })).min(1),
+  deliverySlot: text.nullish()
+});

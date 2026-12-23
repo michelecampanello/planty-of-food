@@ -42,10 +42,17 @@ test('autenticazione e autorizzazioni HTTP', async t => {
       body: JSON.stringify(body)
     });
     assert.equal(response.status, status);
+    if (status === 400) {
+      const result = await response.json();
+      assert.equal(result.error, 'Dati non validi');
+      return result.fields.map(issue => issue.field);
+    }
     if (status !== 204) return (await response.json()).data;
   }
   const input = { email: ' Test@example.org ', password: 'una lunga frase di prova', role: 'admin' };
   await request('/orders', 401);
+  assert.deepEqual(await request('/products?storage=invalid', 400), ['storage']);
+  assert.deepEqual(await request('/auth/login', 400, { ...input, email: 'test' }), ['email']);
   await request('/auth/register', 400, { ...input, password: 'breve' });
   const profile = await request('/auth/register', 201, input);
   assert.deepEqual(profile, { id: user.id, email: 'test@example.org', role: 'customer' });
@@ -54,13 +61,20 @@ test('autenticazione e autorizzazioni HTTP', async t => {
   assert.notEqual(user.tokenHash, token);
   assert.deepEqual(await request('/auth/me', 200), profile);
   await request('/products', 403, {});
+  assert.deepEqual(await request('/orders', 400, {
+    items: [{ productId: 'prod-1', quantity: 1 }, { productId: 'prod-2', quantity: '2' }]
+  }), ['items.1.quantity']);
+  assert.equal(create.mock.callCount(), 0);
   await request('/orders', 200);
   assert.deepEqual(list.mock.calls[0].arguments[0], { userId: user.id });
-  await request('/orders', 201, { items: [{}], customerEmail: 'altro@example.org', userId: 'altro' });
+  await request('/orders', 201, { items: [{ productId: 'prod-1', quantity: 1 }], customerEmail: 'altro@example.org', userId: 'altro' });
   const order = create.mock.calls[0].arguments[0];
   assert.equal(order.userId, user.id);
   assert.equal(order.customerEmail, profile.email);
   user.role = 'admin';
+  assert.deepEqual(await request('/products', 400, {
+    name: ' ', category: 'Tofu', priceCents: -1, stock: 1.5
+  }), ['name', 'priceCents', 'stock']);
   await request('/orders', 200);
   assert.deepEqual(list.mock.calls[1].arguments[0], {});
   await request('/auth/logout', 204, {});

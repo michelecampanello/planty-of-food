@@ -1,3 +1,4 @@
+import { orderSchema } from '../validation/schemas.js';
 import { ordersRepository as defaultRepo } from "../repositories/orders.repository.js";
 
 const COLD_CHAIN_FEE_CENTS = 450;
@@ -26,10 +27,7 @@ export function createOrdersService(repo = defaultRepo) {
     },
 
     createOrder(input, user) {
-      if (!Array.isArray(input?.items) || input?.items.length === 0) {
-        throw new DomainError(400, "items deve essere un array non vuoto");
-      }
-      return repo.createOrderAtomic({ ...input, userId: user.id, customerEmail: user.email });
+      return repo.createOrderAtomic({ ...orderSchema.parse(input), userId: user.id, customerEmail: user.email });
     },
   };
 }

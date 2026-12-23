@@ -21,3 +21,12 @@ db.users.updateOne({ _id: ObjectId("<id>") }, { $set: { role: "admin" }, $unset:
 Per creare un ordine usare `POST /orders` con `items` e, facoltativamente, `deliverySlot`. Il server ricava email e ID dalla sessione. `GET /orders` restituisce ai clienti solo i propri ordini.
 
 Eseguire `npm test` per i test HTTP con persistenza simulata.
+
+## Validazione delle richieste
+
+Quando i dati non rispettano gli schemi, l'API risponde con HTTP 400 e un elenco `fields`. Gli indici degli array partono da zero. Per esempio, `items.1.quantity` indica la quantità del secondo articolo.
+
+- Prezzi in centesimi, quantità e durata in giorni richiedono numeri interi positivi. Lo stock iniziale può essere zero. Per modificarlo usare `PATCH /api/v1/products/:id/stock` con un `delta` intero.
+- Gli ID prodotto ammettono lettere ASCII, cifre, trattini e trattini bassi.
+- I filtri ammessi sono `category`, `cert`, `storage` e `allergenFree`. Separare gli allergeni con virgole.
+- Prodotti, filtri e singoli articoli rifiutano i campi sconosciuti. Registrazione, login e corpo principale degli ordini ignorano i campi extra.
