@@ -7,7 +7,7 @@ Le transazioni degli ordini richiedono un replica set MongoDB o un cluster shard
 
 Gli endpoint hanno prefisso `/api/v1`. Usare HTTPS in produzione.
 
-1. Inviare a `POST /auth/register` un JSON con `email` e `password` (da 15 caratteri a 256 unità UTF-16). Il nuovo account ha ruolo `customer`.
+1. Inviare a `POST /auth/register` un JSON con nome (`firstName`) e cognome (`lastName`) obbligatori e non vuoti, `email` e `password` (da 15 caratteri a 256 unità UTF-16). Il nuovo account ha ruolo `customer`.
 2. Inviare le stesse credenziali a `POST /auth/login` e leggere `data.token`. Il token scade dopo 24 ore. Un nuovo login invalida quello precedente.
 3. Includere `Authorization: Bearer <token>` nelle richieste protette. `GET /auth/me` restituisce il profilo e `POST /auth/logout` revoca la sessione.
 

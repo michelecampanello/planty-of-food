@@ -11,14 +11,15 @@ const digest = token => createHash('sha256').update(token).digest('hex');
 const dummySalt = randomBytes(16).toString('hex');
 
 export function profile(user) {
-  return { id: user.id, email: user.email, role: user.role };
+  return { id: user.id, firstName: user.firstName ?? null, lastName: user.lastName ?? null,
+    email: user.email, role: user.role };
 }
 
 export async function register(body) {
-  const { email, password } = registerSchema.parse(body);
+  const { firstName, lastName, email, password } = registerSchema.parse(body);
   const salt = randomBytes(16).toString('hex');
   const passwordHash = await hashPassword(password, salt);
-  return profile(await User.create({ email, salt, passwordHash }));
+  return profile(await User.create({ firstName, lastName, email, salt, passwordHash }));
 }
 
 export async function login(body) {

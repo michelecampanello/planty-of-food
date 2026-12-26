@@ -74,10 +74,15 @@ test('autenticazione e autorizzazioni HTTP', async t => {
   assert.deepEqual(await request('/products?storage=invalid', 400), ['storage']);
   assert.deepEqual(await request('/auth/login', 400, { ...input, email: 'test' }), ['email']);
   await request('/auth/register', 400, { ...input, password: 'breve' });
-  const profile = await request('/auth/register', 201, input);
-  assert.deepEqual(profile, { id: user.id, email: 'test@example.org', role: 'customer' });
+  assert.deepEqual(await request('/auth/register', 400, input), ['firstName', 'lastName']);
+  const registration = { ...input, firstName: ' Maria ', lastName: ' De Luca ' };
+  assert.deepEqual(await request('/auth/register', 400, { ...registration, lastName: ' ' }), ['lastName']);
+  const profile = await request('/auth/register', 201, registration);
+  assert.deepEqual(profile, { id: user.id, firstName: 'Maria', lastName: 'De Luca', email: 'test@example.org', role: 'customer' });
   await request('/auth/login', 401, { ...input, password: 'errata' });
-  token = (await request('/auth/login', 200, input)).token;
+  const session = await request('/auth/login', 200, input);
+  assert.deepEqual(session.user, profile);
+  token = session.token;
   assert.notEqual(user.tokenHash, token);
   assert.deepEqual(await request('/auth/me', 200), profile);
   await request('/products', 403, {});

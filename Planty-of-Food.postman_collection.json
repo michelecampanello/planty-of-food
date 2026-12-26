@@ -128,7 +128,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": {{jsonEmail}},\n  \"password\": {{jsonPassword}}\n}",
+              "raw": "{\n  \"firstName\": \"Mario\",\n  \"lastName\": \"Rossi\",\n  \"email\": {{jsonEmail}},\n  \"password\": {{jsonPassword}}\n}",
               "options": {
                 "raw": {
                   "language": "json"

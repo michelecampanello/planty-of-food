@@ -12,6 +12,8 @@ export const loginSchema = z.object({
   password: z.string().min(1).max(256)
 });
 export const registerSchema = loginSchema.extend({
+  firstName: text,
+  lastName: text,
   password: loginSchema.shape.password.refine(value => [...value].length >= 15,
     'La password deve contenere almeno 15 caratteri')
 });
