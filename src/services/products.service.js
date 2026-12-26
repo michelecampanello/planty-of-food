@@ -20,14 +20,21 @@ export function createProductsService(repo = defaultRepo) {
       return product;
     },
 
+    async getProductImage(id) {
+      const image = await repo.findImage(productId.parse(id));
+      if (!image) throw new DomainError(404, 'Immagine non trovata');
+      return image;
+    },
+
     async getProductBySlug(slug) {
       const product = await repo.findBySlug(productSlug.parse(slug));
       if (!product) throw new DomainError(404, 'Prodotto non trovato');
       return product;
     },
 
-    async createProduct(input = {}) {
+    async createProduct(input = {}, image) {
       const data = createProductSchema.parse(input);
+      if (image) Object.assign(data, { image, hasImage: true });
       return withProductSlug(data.name, slug => repo.create({
         slug,
         id: `prod-${crypto.randomUUID().slice(0, 8)}`,
@@ -42,8 +49,9 @@ export function createProductsService(repo = defaultRepo) {
       }));
     },
 
-    async updateProduct(id, input) {
-      const changes = updateProductSchema.parse(input);
+    async updateProduct(id, input, image) {
+      const changes = image && Object.keys(input).length === 0 ? {} : updateProductSchema.parse(input);
+      if (image) Object.assign(changes, { image, hasImage: true });
       const product = await repo.update(productId.parse(id), changes);
       if (!product) {
         throw new DomainError(404, 'Prodotto non trovato');

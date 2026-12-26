@@ -15,6 +15,7 @@ function toDomain(doc) {
   return {
     id: obj.id ?? obj._id,
     slug: obj.slug,
+    imageUrl: obj.hasImage ? '/api/v1/products/' + (obj.id ?? obj._id) + '/image' : null,
     name: obj.name,
     category: obj.category,
     priceCents: obj.priceCents,
@@ -57,6 +58,11 @@ export function createProductsRepository(model = ProductModel) {
     async findById(id) {
       const doc = await model.findById(id);
       return toDomain(doc);
+    },
+
+    async findImage(id) {
+      const doc = await model.findById(id).select('image');
+      return doc?.image;
     },
 
     async findBySlug(slug) {

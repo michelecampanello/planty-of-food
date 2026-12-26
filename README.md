@@ -89,3 +89,19 @@ Quando i dati non rispettano gli schemi, l'API risponde con HTTP 400 e un elenco
 Alla creazione il server genera uno slug univoco dal nome. Per esempio, “Caffè d’orzo” diventa `caffe-d-orzo`. I duplicati ricevono suffissi progressivi come `-2` e `-3`. Lo slug rimane invariato anche in caso di rinomina. Al primo avvio dopo l'aggiornamento il server assegna gli slug mancanti ai prodotti esistenti prima di accettare richieste.
 
 Il catalogo restituisce il campo `slug`. Per leggere un prodotto usa `GET /api/v1/products/slug/caffe-d-orzo` oppure il percorso esistente con ID. Ordini, modifiche e cancellazioni continuano a usare gli ID. In Postman esegui “Elenco prodotti” e poi “Dettaglio prodotto per slug”.
+
+## Immagini dei prodotti
+
+Gli amministratori possono allegare una sola immagine con il campo file `image` in `multipart/form-data`. Le richieste JSON continuano a funzionare. Per sostituire la foto basta inviare il file con PATCH. Se lo si omette, la foto rimane invariata.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" -F 'name=Tofu' -F 'priceCents=320' -F 'stock=10' \
+  -F 'image=@tofu.png' http://localhost:3000/api/v1/products
+
+curl -X PATCH -H "Authorization: Bearer $TOKEN" -F 'image=@foto.jpg' \
+  "http://localhost:3000/api/v1/products/$PRODUCT_ID"
+```
+
+In Postman scegliere Body → form-data e impostare il tipo File per `image`. Inviare array e oggetti come testo JSON, per esempio `["soia"]` per `allergens`.
+
+Multer limita il file a 5 MiB (413). Sharp accetta JPEG, PNG e WebP fino a 20 megapixel (415 per immagini non valide), orienta la foto e la converte in WebP con lato massimo di 1600 px. MongoDB conserva i dati nel prodotto. Il campo `imageUrl` è null in assenza di foto, altrimenti contiene il percorso pubblico `GET /api/v1/products/:id/image` (200 oppure 404). Eliminando il prodotto si elimina anche la foto.

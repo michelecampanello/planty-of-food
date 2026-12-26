@@ -20,6 +20,11 @@ export function createProductsController(service = defaultService) {
       }
     },
 
+    async getProductImage(req, res) {
+      const image = await service.getProductImage(req.params.id);
+      res.set('X-Content-Type-Options', 'nosniff').type('image/webp').send(image);
+    },
+
     async getProductBySlug(req, res) {
       const data = await service.getProductBySlug(req.params.slug);
       res.json({ data });
@@ -27,7 +32,7 @@ export function createProductsController(service = defaultService) {
 
     async createProduct(req, res, next) {
       try {
-        const data = await service.createProduct(req.body);
+        const data = await service.createProduct(req.body, req.productImage);
         res.location(req.baseUrl + '/' + data.id).status(201).json({ data });
       } catch (err) {
         next(err);
@@ -48,7 +53,7 @@ export function createProductsController(service = defaultService) {
 
     async updateProduct(req, res, next) {
       try {
-        const data = await service.updateProduct(req.params.id, req.body);
+        const data = await service.updateProduct(req.params.id, req.body, req.productImage);
         res.json({ data });
       } catch (err) {
         next(err);
@@ -69,6 +74,7 @@ export function createProductsController(service = defaultService) {
 export const {
   listProducts,
   getProductById,
+  getProductImage,
   getProductBySlug,
   createProduct,
   updateProductStock,
