@@ -28,7 +28,7 @@ export function createProductsController(service = defaultService) {
     async createProduct(req, res, next) {
       try {
         const data = await service.createProduct(req.body);
-        res.status(201).json({ data });
+        res.location(req.baseUrl + '/' + data.id).status(201).json({ data });
       } catch (err) {
         next(err);
       }

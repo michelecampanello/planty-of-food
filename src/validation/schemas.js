@@ -11,9 +11,17 @@ export const loginSchema = z.object({
   email: z.string().trim().max(254).toLowerCase().pipe(z.email()),
   password: z.string().min(1).max(256)
 });
-export const registerSchema = loginSchema.extend({
+export const userId = z.string().regex(/^[a-fA-F0-9]{24}$/, 'ID utente non valido').toLowerCase();
+export const userSchema = z.strictObject({
   firstName: text,
   lastName: text,
+  email: loginSchema.shape.email
+});
+export const updateUserSchema = userSchema.partial().refine(
+  data => Object.keys(data).length > 0, 'Specificare almeno un campo da modificare'
+);
+export const registerSchema = z.object({
+  ...userSchema.shape,
   password: loginSchema.shape.password.refine(value => [...value].length >= 15,
     'La password deve contenere almeno 15 caratteri')
 });
@@ -21,8 +29,8 @@ export const registerSchema = loginSchema.extend({
 const nutrient = z.number().nonnegative();
 const product = z.strictObject({
   name: text,
-  category: text,
-  priceCents: positiveInt,
+  category: text.optional(),
+  priceCents: positiveInt.optional(),
   storage: storage.optional(),
   shelfLifeDays: positiveInt.optional(),
   certifications: z.array(text).optional(),
@@ -47,8 +55,13 @@ export const filtersSchema = z.strictObject({
     'Specificare allergeni separati da virgole').optional()
 });
 
+export const orderFiltersSchema = z.strictObject({
+  date: z.iso.date().optional(),
+  productId: productId.optional()
+});
+
 export const orderSchema = z.object({
-  userIds: z.array(z.string().regex(/^[a-fA-F0-9]{24}$/, "ID utente non valido").toLowerCase()).optional(),
+  userIds: z.array(userId).optional(),
   items: z.array(z.strictObject({ productId, quantity: positiveInt })).min(1),
   deliverySlot: text.nullish()
 });

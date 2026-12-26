@@ -72,6 +72,9 @@ export function createOrdersRepository({
         if (ids.has(id)) throw new DomainError(404, `Prodotto ${id} non trovato`);
         continue; // Prodotto rimosso dal catalogo dopo la vendita.
       }
+      if (ids.has(id) && product.priceCents == null) {
+        throw new DomainError(409, 'Prodotto senza prezzo');
+      }
       if (delta > product.stock) {
         throw new DomainError(409, `Stock insufficiente per ${product.name}`, {
           available: product.stock

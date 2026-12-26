@@ -1,4 +1,4 @@
-import { adminInviteSchema, loginSchema, registerSchema } from '../validation/schemas.js';
+import { adminInviteSchema, loginSchema, registerSchema, userSchema } from '../validation/schemas.js';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { User } from '../models/user.model.js';
@@ -15,7 +15,10 @@ export function profile(user) {
     email: user.email, role: user.role };
 }
 
-export async function register(body) {
+export async function register(body, actor) {
+  if (actor?.role === 'admin' && body?.password === undefined) {
+    return profile(await User.create(userSchema.parse(body)));
+  }
   const { firstName, lastName, email, password } = registerSchema.parse(body);
   const salt = randomBytes(16).toString('hex');
   const passwordHash = await hashPassword(password, salt);
@@ -26,7 +29,7 @@ export async function login(body) {
   const { email, password } = loginSchema.parse(body);
   const user = await User.findOne({ email }).select('+salt +passwordHash');
   const hash = await hashPassword(password, user?.salt ?? dummySalt);
-  if (!user || !timingSafeEqual(hash, user.passwordHash)) {
+  if (!user?.passwordHash || !timingSafeEqual(hash, user.passwordHash)) {
     throw new DomainError(401, 'Credenziali non valide');
   }
   const token = randomBytes(32).toString('hex');

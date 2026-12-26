@@ -64,6 +64,16 @@
       "key": "adminCode",
       "type": "string",
       "value": ""
+    },
+    {
+      "key": "contactId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "orderDate",
+      "value": "2026-12-26",
+      "type": "string"
     }
   ],
   "auth": {
@@ -115,7 +125,7 @@
           "name": "Registrazione",
           "request": {
             "method": "POST",
-            "url": "{{baseUrl}}/api/v1/auth/register",
+            "url": "{{baseUrl}}/api/v1/users",
             "header": [
               {
                 "key": "Content-Type",
@@ -162,7 +172,7 @@
           "name": "Login",
           "request": {
             "method": "POST",
-            "url": "{{baseUrl}}/api/v1/auth/login",
+            "url": "{{baseUrl}}/api/v1/sessions",
             "header": [
               {
                 "key": "Content-Type",
@@ -202,8 +212,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "if (pm.response.code === 200) {",
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
                   "  pm.collectionVariables.set(\"token\", pm.response.json().data.token);",
                   "  pm.collectionVariables.set(\"userId\", pm.response.json().data.user.id);",
                   "  pm.collectionVariables.set(\"role\", pm.response.json().data.user.role);",
@@ -217,7 +227,7 @@
           "name": "Profilo",
           "request": {
             "method": "GET",
-            "url": "{{baseUrl}}/api/v1/auth/me",
+            "url": "{{baseUrl}}/api/v1/users/me",
             "header": [],
             "description": ""
           },
@@ -240,8 +250,8 @@
         {
           "name": "Diventa amministratore",
           "request": {
-            "method": "POST",
-            "url": "{{baseUrl}}/api/v1/auth/become-admin",
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/users/me/role",
             "header": [
               {
                 "key": "Content-Type",
@@ -279,6 +289,106 @@
                   "  pm.test(\"Ruolo amministratore\", () => pm.expect(pm.response.json().data.role).to.eql(\"admin\"));",
                   "  [\"adminCode\", \"token\", \"role\"].forEach(key => pm.collectionVariables.set(key, \"\"));",
                   "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Anagrafiche · amministratore",
+      "item": [
+        {
+          "name": "Crea anagrafica di prova",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/users",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Anna\",\n  \"lastName\": \"Rossi\",\n  \"email\": \"anna.{{$guid}}@example.org\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set(\"contactId\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Elenco utenti",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/users",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dettaglio anagrafica",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/users/{{contactId}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Modifica anagrafica",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/users/{{contactId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lastName\": \"Verdi\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
                 ]
               }
             }
@@ -633,6 +743,25 @@
               }
             }
           ]
+        },
+        {
+          "name": "Ordini per data e prodotto",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/orders?date={{orderDate}}&productId={{productId}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -686,6 +815,26 @@
               }
             }
           ]
+        },
+        {
+          "name": "Elimina anagrafica di prova",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/v1/users/{{contactId}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "if (pm.response.code === 204) pm.collectionVariables.set(\"contactId\", \"\");"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -695,8 +844,8 @@
         {
           "name": "Logout",
           "request": {
-            "method": "POST",
-            "url": "{{baseUrl}}/api/v1/auth/logout",
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/v1/sessions/current",
             "header": [],
             "description": ""
           },

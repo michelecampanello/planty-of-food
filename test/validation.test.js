@@ -7,6 +7,8 @@ import { orderSchema, filtersSchema } from '../src/validation/schemas.js';
 
 test('prodotto normalizzato e controlli sui campi facoltativi', async () => {
   const service = createProductsService({ create: data => data });
+  assert.equal((await service.createProduct({ name: 'Tofu' })).name, 'Tofu');
+  await assert.rejects(service.createProduct({ name: { $ne: null } }), ZodError);
   const input = { name: ' Tofu ', category: 'Fresco', priceCents: 320, allergens: [' Soia '] };
   const product = await service.createProduct(input);
   assert.equal(product.name, 'Tofu');

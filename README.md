@@ -7,20 +7,36 @@ Le transazioni degli ordini richiedono un replica set MongoDB o un cluster shard
 
 Gli endpoint hanno prefisso `/api/v1`. Usare HTTPS in produzione.
 
-1. Inviare a `POST /auth/register` un JSON con nome (`firstName`) e cognome (`lastName`) obbligatori e non vuoti, `email` e `password` (da 15 caratteri a 256 unità UTF-16). Il nuovo account ha ruolo `customer`.
-2. Inviare le stesse credenziali a `POST /auth/login` e leggere `data.token`. Il token scade dopo 24 ore. Un nuovo login invalida quello precedente.
-3. Includere `Authorization: Bearer <token>` nelle richieste protette. `GET /auth/me` restituisce il profilo e `POST /auth/logout` revoca la sessione.
+1. Inviare a `POST /users` un JSON con nome (`firstName`) e cognome (`lastName`) obbligatori e non vuoti, `email` e `password` (da 15 caratteri a 256 unità UTF-16). Il nuovo account ha ruolo `customer`.
+2. Inviare le stesse credenziali a `POST /sessions` e leggere `data.token` nella risposta 201. Il token scade dopo 24 ore. Un nuovo login invalida quello precedente.
+3. Includere `Authorization: Bearer <token>` nelle richieste protette. `GET /users/me` restituisce il profilo e `DELETE /sessions/current` revoca la sessione.
 
 Chiunque può consultare i prodotti. Solo gli amministratori possono modificarli e visualizzare tutti gli ordini, inclusi quelli precedenti all’introduzione degli account.
 
 ### Diventare amministratore
 
-1. Recupera il tuo ID con `GET /api/v1/auth/me` nel campo `data.id`.
+1. Recupera il tuo ID con `GET /api/v1/users/me` nel campo `data.id`.
 2. Chi gestisce il server verifica l’identità del richiedente ed esegue `npm run invite-admin -- <id-utente>` nel progetto. Il comando stampa un codice riservato al singolo account, valido per 15 minuti. Un nuovo invito sostituisce il precedente.
-3. Con la sessione del cliente invia `POST /api/v1/auth/become-admin` con header `Authorization: Bearer <token>` e corpo JSON `{"code":"<codice ricevuto>"}`. In Postman usa la variabile locale `adminCode`.
+3. Con la sessione del cliente invia `PATCH /api/v1/users/me/role` con header `Authorization: Bearer <token>` e corpo JSON `{"code":"<codice ricevuto>"}`. In Postman usa la variabile locale `adminCode`.
 4. La risposta HTTP 200 contiene il profilo aggiornato. Il server revoca la sessione e consuma il codice. Ripeti il login per usare i privilegi di amministratore.
 
 Un codice malformato restituisce 400, una sessione assente o scaduta 401 e un invito non valido per l’account 403.
+
+## Prodotti e anagrafiche
+
+Le risorse `/products` e `/users` usano gli stessi metodi sotto `/api/v1`. Le precedenti rotte `/auth/*` sono state sostituite dalle risorse utenti e sessioni descritte sopra.
+
+| Metodo | Percorso | Risposta |
+| --- | --- | --- |
+| POST | /products oppure /users | 201 con Location |
+| GET | /products oppure /users | 200 con elenco |
+| GET | /products/:id oppure /users/:id | 200 con dettaglio |
+| PATCH | /products/:id oppure /users/:id | 200 con risorsa aggiornata |
+| DELETE | /products/:id oppure /users/:id | 204 senza corpo |
+
+Un amministratore può creare un prodotto con `{"name":"Tofu"}`. Per venderlo occorrono anche un prezzo positivo in `priceCents` e scorte sufficienti in `stock`. Si possono impostare entrambi alla creazione.
+
+Un amministratore può inserire una semplice anagrafica con `{"firstName":"Anna","lastName":"Rossi","email":"anna@example.org"}` senza abilitare il login. Solo gli amministratori possono elencare tutti gli utenti o gestire profili altrui. Per il proprio profilo si può usare anche `/users/me`. PATCH accetta uno o più dei tre campi anagrafici. Email duplicata restituisce 409. La cancellazione rimuove anche la sessione, mentre gli ordini conservano gli ID e l'email storica.
 
 ## Ordini condivisi
 
@@ -33,6 +49,8 @@ Tutte le rotte richiedono il token Bearer. Il creatore e gli amministratori poss
 | GET | /api/v1/orders/:id | Restituisce il dettaglio (200) |
 | PATCH | /api/v1/orders/:id | Aggiorna i campi inviati (200) |
 | DELETE | /api/v1/orders/:id | Elimina definitivamente e ripristina le scorte dei prodotti ancora in catalogo (204) |
+
+Per filtrare gli ordini usare `GET /api/v1/orders?date=2026-12-26&productId=prod-12345678`. Entrambi i parametri sono facoltativi. La data di creazione è un giorno UTC in formato YYYY-MM-DD. Il prodotto deve comparire in almeno una riga. I filtri si combinano con i permessi di lettura. Nessuna corrispondenza restituisce 200 con elenco vuoto.
 
 Esempio per POST e PATCH, con ID da sostituire con quelli presenti nel database.
 
@@ -47,7 +65,7 @@ Esempio per POST e PATCH, con ID da sostituire con quelli presenti nel database.
 }
 ```
 
-POST richiede solo `items`. Il server ricava `userId` e `customerEmail` dalla sessione, include automaticamente il creatore in `userIds` e rimuove i duplicati. Ogni partecipante può recuperare il proprio ID da `GET /api/v1/auth/me`.
+POST richiede solo `items`. Il server ricava `userId` e `customerEmail` dalla sessione, include automaticamente il creatore in `userIds` e rimuove i duplicati. Ogni partecipante può recuperare il proprio ID da `GET /api/v1/users/me`.
 
 PATCH sostituisce per intero gli elenchi inviati. Con `{"userIds":[]}` resta solo il creatore. Inviando `items` si ricalcolano i totali ai prezzi correnti e si aggiorna la disponibilità nella stessa transazione. Per azzerare la fascia di consegna inviare `deliverySlot` a null.
 
@@ -63,7 +81,7 @@ Quando i dati non rispettano gli schemi, l'API risponde con HTTP 400 e un elenco
 
 - Prezzi in centesimi, quantità e durata in giorni richiedono numeri interi positivi. Lo stock iniziale può essere zero. Per modificarlo usare `PATCH /api/v1/products/:id/stock` con un `delta` intero.
 - Gli ID prodotto ammettono lettere ASCII, cifre, trattini e trattini bassi.
-- I filtri ammessi sono `category`, `cert`, `storage` e `allergenFree`. Separare gli allergeni con virgole.
+- I filtri del catalogo ammessi sono `category`, `cert`, `storage` e `allergenFree`. Separare gli allergeni con virgole.
 - Prodotti, filtri e singoli articoli rifiutano i campi sconosciuti. Registrazione, login e corpo principale degli ordini ignorano i campi extra.
 
 ## Slug dei prodotti

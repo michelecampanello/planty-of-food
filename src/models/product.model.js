@@ -14,8 +14,8 @@ const productSchema = new mongoose.Schema(
     _id: { type: String, required: true }, // es. 'prod-1' o 'prod-<uuid>'
     slug: { type: String, required: true, immutable: true },
     name: { type: String, required: true, trim: true },
-    category: { type: String, required: true, trim: true, index: true },
-    priceCents: { type: Number, required: true, min: 1 },
+    category: { type: String, trim: true, index: true },
+    priceCents: { type: Number, min: 1 },
     currency: { type: String, default: "EUR" },
     stock: { type: Number, required: true, default: 0, min: 0 },
     storage: {

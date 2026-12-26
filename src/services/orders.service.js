@@ -1,4 +1,4 @@
-import { orderSchema, orderId, updateOrderSchema } from '../validation/schemas.js';
+import { orderFiltersSchema, orderSchema, orderId, updateOrderSchema } from '../validation/schemas.js';
 import { ordersRepository as defaultRepo } from "../repositories/orders.repository.js";
 
 const COLD_CHAIN_FEE_CENTS = 450;
@@ -28,8 +28,17 @@ export function createOrdersService(repo = defaultRepo) {
   }
 
   return {
-    listOrders(user) {
-      return repo.findAll(access(user));
+    listOrders(user, query = {}) {
+      const { date, productId } = orderFiltersSchema.parse(query);
+      const filter = access(user);
+      if (productId) filter['items.productId'] = productId;
+      if (date) {
+        const start = new Date(date + 'T00:00:00.000Z');
+        const end = new Date(start);
+        end.setUTCDate(end.getUTCDate() + 1);
+        filter.createdAt = { $gte: start, $lt: end };
+      }
+      return repo.findAll(filter);
     },
 
     async getOrder(id, user) {

@@ -13,6 +13,7 @@ export function errorHandler(err, _req, res, _next) {
     return res.status(400).json({ error: 'JSON non valido' });
   }
   if (err instanceof DomainError) {
+    if (err.status === 401) res.set('WWW-Authenticate', 'Bearer');
     return res.status(err.status).json({
       error: err.message,
       ...(err.details ?? {})
@@ -37,6 +38,6 @@ export function errorHandler(err, _req, res, _next) {
 
   console.error(err);
   return res.status(err?.status || 500).json({
-    error: err?.message || 'Errore interno del server'
+    error: err.status < 500 ? err.message : 'Errore interno del server'
   });
 }

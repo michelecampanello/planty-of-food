@@ -43,7 +43,7 @@ test('autenticazione e autorizzazioni HTTP', async t => {
   const remove = t.mock.method(ordersRepository, 'deleteOrderAtomic', async () => {});
   const app = express();
   app.use(express.json());
-  app.use('/auth', auth);
+  app.use(auth);
   app.use('/products', products);
   app.use('/orders', orders);
   app.use(errorHandler);
@@ -72,19 +72,19 @@ test('autenticazione e autorizzazioni HTTP', async t => {
   await request('/products/slug/assente', 404);
   await request('/products/slug/tofu--bio', 400);
   assert.deepEqual(await request('/products?storage=invalid', 400), ['storage']);
-  assert.deepEqual(await request('/auth/login', 400, { ...input, email: 'test' }), ['email']);
-  await request('/auth/register', 400, { ...input, password: 'breve' });
-  assert.deepEqual(await request('/auth/register', 400, input), ['firstName', 'lastName']);
+  assert.deepEqual(await request('/sessions', 400, { ...input, email: 'test' }), ['email']);
+  await request('/users', 400, { ...input, password: 'breve' });
+  assert.deepEqual(await request('/users', 400, input), ['firstName', 'lastName']);
   const registration = { ...input, firstName: ' Maria ', lastName: ' De Luca ' };
-  assert.deepEqual(await request('/auth/register', 400, { ...registration, lastName: ' ' }), ['lastName']);
-  const profile = await request('/auth/register', 201, registration);
+  assert.deepEqual(await request('/users', 400, { ...registration, lastName: ' ' }), ['lastName']);
+  const profile = await request('/users', 201, registration);
   assert.deepEqual(profile, { id: user.id, firstName: 'Maria', lastName: 'De Luca', email: 'test@example.org', role: 'customer' });
-  await request('/auth/login', 401, { ...input, password: 'errata' });
-  const session = await request('/auth/login', 200, input);
+  await request('/sessions', 401, { ...input, password: 'errata' });
+  const session = await request('/sessions', 201, input);
   assert.deepEqual(session.user, profile);
   token = session.token;
   assert.notEqual(user.tokenHash, token);
-  assert.deepEqual(await request('/auth/me', 200), profile);
+  assert.deepEqual(await request('/users/me', 200), profile);
   await request('/products', 403, {});
   assert.deepEqual(await request('/orders', 400, {
     items: [{ productId: 'prod-1', quantity: 1 }, { productId: 'prod-2', quantity: '2' }]
@@ -104,28 +104,61 @@ test('autenticazione e autorizzazioni HTTP', async t => {
   });
   await request(path, 204, undefined, 'DELETE');
   assert.deepEqual(remove.mock.calls[0].arguments[0], { _id: 'ord-1', userId: user.id });
-  const promote = '/auth/become-admin';
-  await request(promote, 400, { code: 'breve' });
+  await request('/users', 403);
+  await request('/users/507f1f77bcf86cd799439011', 403, undefined, 'DELETE');
+  await request('/users/me', 400, { role: 'admin' }, 'PATCH');
+  await request('/users/me', 400, { email: { $ne: null } }, 'PATCH');
+  await request('/sessions', 400, { email: { $gt: '' }, password: 'foo' });
+  await request('/orders?date=2026-02-29', 400);
+  await request('/orders?productId[$ne]=foo', 400);
+  await request('/orders?productId=a&productId=b', 400);
+  await request('/orders?date=2024-02-29&productId=prod-1', 200);
+  assert.deepEqual(list.mock.calls[1].arguments[0], {
+    $or: [{ userId: user.id }, { userIds: user.id }],
+    'items.productId': 'prod-1',
+    createdAt: { $gte: new Date('2024-02-29'), $lt: new Date('2024-03-01') }
+  });
+  const promote = '/users/me/role';
+  await request(promote, 400, { code: 'breve' }, 'PATCH');
   const expired = await issueAdminInvite(user.id);
   user.adminInviteExpiresAt = new Date(0);
-  await request(promote, 403, { code: expired });
+  await request(promote, 403, { code: expired }, 'PATCH');
   const code = await issueAdminInvite(user.id);
   assert.notEqual(user.adminInviteHash, code);
-  await request(promote, 403, { code: expired });
+  await request(promote, 403, { code: expired }, 'PATCH');
   assert.equal(user.role, 'customer');
-  assert.equal((await request(promote, 200, { code })).role, 'admin');
+  assert.equal((await request(promote, 200, { code }, 'PATCH')).role, 'admin');
   assert.equal(user.adminInviteHash, undefined);
-  await request(promote, 401, { code });
-  token = (await request('/auth/login', 200, input)).token;
-  await request(promote, 403, { code });
+  await request(promote, 401, { code }, 'PATCH');
+  token = (await request('/sessions', 201, input)).token;
+  await request(promote, 403, { code }, 'PATCH');
   assert.deepEqual(await request('/products', 400, {
     name: ' ', category: 'Tofu', priceCents: -1, stock: 1.5
   }), ['name', 'priceCents', 'stock']);
   await request('/orders', 200);
-  assert.deepEqual(list.mock.calls[1].arguments[0], {});
-  await request('/auth/logout', 204, {});
-  await request('/auth/me', 401);
-  token = (await request('/auth/login', 200, input)).token;
+  assert.deepEqual(list.mock.calls[2].arguments[0], {});
+  await request('/sessions/current', 204, undefined, 'DELETE');
+  await request('/users/me', 401);
+  token = (await request('/sessions', 201, input)).token;
+  t.mock.method(User, 'find', async () => [user]);
+  assert.deepEqual(await request('/users', 200), [{ ...profile, role: 'admin' }]);
+  const admin = user;
+  const contact = { firstName: 'Anna', lastName: 'Rossi', email: 'anna@example.org' };
+  const created = await request('/users', 201, contact);
+  assert.deepEqual(created, { ...contact, id: user.id, role: 'customer' });
+  await request('/sessions', 401, { email: contact.email, password: input.password });
+  const record = user;
+  user = admin;
+  t.mock.method(User, 'findById', async id => id === record.id ? record : null);
+  t.mock.method(User, 'findByIdAndUpdate', async (id, update) =>
+    id === record.id ? record.set(update.$set) : null);
+  t.mock.method(User, 'findByIdAndDelete', async id => id === record.id ? record : null);
+  const target = '/users/' + created.id;
+  assert.deepEqual(await request(target, 200), created);
+  assert.deepEqual(await request(target, 200, { lastName: ' Verdi ' }, 'PATCH'),
+    { ...created, lastName: 'Verdi' });
+  await request(target, 204, undefined, 'DELETE');
+  await request('/users/507f1f77bcf86cd799439011', 404);
   user.expiresAt = new Date(0);
-  await request('/auth/me', 401);
+  await request('/users/me', 401);
 });
