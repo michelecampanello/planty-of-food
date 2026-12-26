@@ -2,12 +2,7 @@ import { issueAdminInvite } from '../src/services/auth.service.js';
 import { productsRepository } from '../src/repositories/products.repository.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import express from 'express';
-import { once } from 'node:events';
-import auth from '../src/routes/auth.routes.js';
-import products from '../src/routes/products.routes.js';
-import orders from '../src/routes/orders.routes.js';
-import { errorHandler } from '../src/middleware/errorHandler.js';
+import { serve } from '../test-support/http.mjs';
 import { User } from '../src/models/user.model.js';
 import { ordersRepository } from '../src/repositories/orders.repository.js';
 
@@ -37,27 +32,20 @@ test('autenticazione e autorizzazioni HTTP', async t => {
     return user;
   });
   const list = t.mock.method(ordersRepository, 'findAll', async () => []);
-  const create = t.mock.method(ordersRepository, 'createOrderAtomic', async () => ({}));
+  const create = t.mock.method(ordersRepository, 'createOrderAtomic', async () => ({ id: 'ord-1' }));
   t.mock.method(ordersRepository, 'findOne', async filter => filter);
   t.mock.method(ordersRepository, 'updateOrderAtomic', async (filter, changes) => ({ ...filter, ...changes }));
   const remove = t.mock.method(ordersRepository, 'deleteOrderAtomic', async () => {});
-  const app = express();
-  app.use(express.json());
-  app.use(auth);
-  app.use('/products', products);
-  app.use('/orders', orders);
-  app.use(errorHandler);
-  const server = app.listen(0, '127.0.0.1');
-  t.after(() => server.close());
-  await once(server, 'listening');
+  const base = await serve(t) + '/api/v1';
   let token;
   async function request(path, status, body, method = body ? 'POST' : 'GET') {
-    const response = await fetch('http://127.0.0.1:' + server.address().port + path, {
+    const response = await fetch(base + path, {
       method,
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
       body: JSON.stringify(body)
     });
-    assert.equal(response.status, status);
+    assert.equal(response.status, status, method + ' ' + path);
+    if (status === 201) assert.match(response.headers.get('location'), /^\/api\/v1\/(users|sessions|orders)\/[^/]+$/);
     if (status === 400) {
       const result = await response.json();
       assert.equal(result.error, 'Dati non validi');
@@ -80,6 +68,8 @@ test('autenticazione e autorizzazioni HTTP', async t => {
   const profile = await request('/users', 201, registration);
   assert.deepEqual(profile, { id: user.id, firstName: 'Maria', lastName: 'De Luca', email: 'test@example.org', role: 'customer' });
   await request('/sessions', 401, { ...input, password: 'errata' });
+  await request('/sessions', 401, { ...input, email: 'unknown@example.org' });
+  await assert.rejects(issueAdminInvite('b'.repeat(24)), { status: 404 });
   const session = await request('/sessions', 201, input);
   assert.deepEqual(session.user, profile);
   token = session.token;

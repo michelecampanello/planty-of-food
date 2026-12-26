@@ -73,7 +73,12 @@ Un ordine assente o non accessibile, un prodotto o un utente inesistente restitu
 
 Importare `Planty-of-Food.postman_collection.json` in Postman e impostare email e password di un account esistente. La variabile `userIds` accetta un array JSON di ID. Usare un database di prova. Le richieste nella cartella Cancellazioni definitive eliminano l’ordine e il prodotto di prova. Le operazioni di scrittura sul catalogo richiedono un amministratore.
 
-Eseguire `npm test` per i test HTTP con persistenza simulata.
+## Test automatici
+
+- `npm test` esegue la suite con il test runner di Node.js.
+- `npm run test:coverage` mostra la copertura di righe, rami e funzioni dei moduli caricati in `src`.
+
+I test HTTP avviano Express su porte locali temporanee e usano le rotte dell'applicazione. Multer e Sharp processano immagini generate durante i test. Le operazioni MongoDB sono simulate. Non servono credenziali o un database attivo. Il report esclude l'avvio del processo in `src/app.js`. La suite non verifica l'esecuzione delle transazioni su un replica set reale.
 
 ## Validazione delle richieste
 

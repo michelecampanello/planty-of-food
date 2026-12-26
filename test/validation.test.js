@@ -46,3 +46,19 @@ test('filtri e articoli di ordine non validi', () => {
     assert.throws(() => orderSchema.parse({ items }), ZodError);
   }
 });
+
+test('repository prodotti: risultati asincroni senza query concatenabili e slug', async () => {
+  const product = { _id: 'p1', slug: 'tofu', stock: 2 };
+  const repo = createProductsRepository({
+    find: async () => [product],
+    findOne: async ({ slug }) => slug === product.slug ? product : null,
+    findOneAndUpdate: async () => null,
+    findById: async id => id === product._id ? product : null
+  });
+  const [listed] = await repo.findAll();
+  assert.equal(listed.id, product._id);
+  assert.deepEqual(await repo.findBySlug('tofu'), listed);
+  assert.equal(await repo.findBySlug('missing'), null);
+  assert.deepEqual(await repo.updateStock('p1', -3), { conflict: true, available: 2 });
+  assert.equal(await repo.updateStock('missing', -3), null);
+});
