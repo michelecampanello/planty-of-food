@@ -47,12 +47,18 @@ function buildFilter({ category, storage, allergenFree, cert } = {}) {
 export function createProductsRepository(model = ProductModel) {
   return {
     async findAll(filters = {}) {
-      const query = model.find(buildFilter(filters));
-      const docs =
-        typeof query.sort === 'function'
-          ? await query.sort({ createdAt: -1 })
-          : await query;
+      const { page, limit } = filters;
+      const options = { sort: { createdAt: -1, _id: -1 } };
+      if (limit !== undefined) {
+        options.skip = (page - 1) * limit;
+        options.limit = limit;
+      }
+      const docs = await model.find(buildFilter(filters), null, options);
       return docs.map(toDomain);
+    },
+
+    count(filters) {
+      return model.countDocuments(buildFilter(filters));
     },
 
     async findById(id) {

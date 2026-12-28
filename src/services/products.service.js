@@ -8,8 +8,11 @@ import { DomainError } from './orders.service.js';
 
 export function createProductsService(repo = defaultRepo) {
   return {
-    listProducts(filters) {
-      return repo.findAll(filtersSchema.parse(filters ?? {}));
+    async listProducts(filters) {
+      const query = filtersSchema.parse(filters ?? {});
+      const { page, limit } = query;
+      const [data, total] = await Promise.all([repo.findAll(query), repo.count(query)]);
+      return { data, count: data.length, page, limit, total, totalPages: Math.ceil(total / limit) };
     },
 
     async getProductById(id) {

@@ -4,8 +4,7 @@ export function createProductsController(service = defaultService) {
   return {
     async listProducts(req, res, next) {
       try {
-        const data = await service.listProducts(req.query);
-        res.json({ data, count: data.length });
+        res.json(await service.listProducts(req.query));
       } catch (err) {
         next(err);
       }

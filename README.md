@@ -42,6 +42,14 @@ Le risorse `/products` e `/users` usano gli stessi metodi sotto `/api/v1`. Le pr
 | PATCH | /products/:id oppure /users/:id | 200 con risorsa aggiornata |
 | DELETE | /products/:id oppure /users/:id | 204 senza corpo |
 
+### Paginazione dei prodotti
+
+`GET /api/v1/products?category=Snack&page=2&limit=10` restituisce la seconda pagina degli snack, dal più recente al meno recente. A parità di data l’ID è in ordine decrescente. Senza parametri si ottengono i primi 20 prodotti. `page` parte da 1 e `limit` accetta da 1 a 100 prodotti. Valori non validi o ripetuti restituiscono 400.
+
+La risposta contiene l’elenco `data`, il numero di prodotti nella pagina `count`, i parametri `page` e `limit`, il totale dei prodotti filtrati `total` e il numero di pagine `totalPages`. Oltre l’ultima pagina si ottiene 200 con `data: []` e `count: 0`.
+
+### Gestione dei prodotti e degli utenti
+
 Un amministratore può creare un prodotto con `{"name":"Tofu"}`. Per venderlo occorrono anche un prezzo positivo in `priceCents` e scorte sufficienti in `stock`. Si possono impostare entrambi alla creazione.
 
 Un amministratore può inserire una semplice anagrafica con `{"firstName":"Anna","lastName":"Rossi","email":"anna@example.org"}` senza abilitare il login. Solo gli amministratori possono elencare tutti gli utenti o gestire profili altrui. Per il proprio profilo si può usare anche `/users/me`. PATCH accetta uno o più dei tre campi anagrafici. Email duplicata restituisce 409. La cancellazione rimuove anche la sessione, mentre gli ordini conservano gli ID e l'email storica.

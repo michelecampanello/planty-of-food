@@ -52,14 +52,16 @@ test('catalogo JSON: creazione, lettura, rinomina e cancellazione', async t => {
 
 test('catalogo: filtri normalizzati, ordinamento e rifiuto di operatori nella query', async t => {
   const request = await catalog(t);
-  const find = t.mock.method(ProductModel, 'find', () => ({
-    sort(order) {
-      assert.deepEqual(order, { createdAt: -1 });
-      return [{ _id: 'p1', name: 'Cracker' }];
-    }
-  }));
+  const count = t.mock.method(ProductModel, 'countDocuments', async () => 1);
+  const find = t.mock.method(ProductModel, 'find', async () => [{ _id: 'p1', name: 'Cracker' }]);
   const result = await request('GET', '?category=Snack&cert=bio&storage=ambient&allergenFree=Soia,Latte', 200);
   assert.equal(result.count, 1);
+  assert.equal(result.page, 1);
+  assert.equal(result.limit, 20);
+  assert.deepEqual(find.mock.calls[0].arguments[2], {
+    sort: { createdAt: -1, _id: -1 }, skip: 0, limit: 20
+  });
+  assert.deepEqual(count.mock.calls[0].arguments[0], find.mock.calls[0].arguments[0]);
   assert.equal(result.data[0].id, 'p1');
   assert.deepEqual(find.mock.calls[0].arguments[0], {
     category: 'Snack', certifications: 'bio', storage: 'ambient', allergens: { $nin: ['soia', 'latte'] }
@@ -86,4 +88,23 @@ test('scorte: incremento atomico, disponibilità insufficiente e prodotto assent
   await request('PATCH', '/missing/stock', 404, { delta: 1 });
   await request('PATCH', '/p1/stock', 400, { delta: 1.5 });
   assert.equal(change.mock.callCount(), 3);
+});
+
+test('catalogo: ultima pagina, pagina vuota e parametri non validi', async t => {
+  const request = await catalog(t);
+  const products = ['a', 'b', 'c'].map(_id => ({ _id }));
+  const count = t.mock.method(ProductModel, 'countDocuments', async () => products.length);
+  t.mock.method(ProductModel, 'find', async (_, projection, { skip, limit }) =>
+    products.slice(skip, skip + limit));
+
+  const last = await request('GET', '?page=2&limit=2', 200);
+  assert.deepEqual(last.data.map(product => product.id), ['c']);
+  assert.equal(last.count, 1);
+  assert.deepEqual(await request('GET', '?page=3&limit=2', 200), {
+    data: [], count: 0, page: 3, limit: 2, total: 3, totalPages: 2
+  });
+  for (const query of ['page=0', 'page=1.5', 'page=-1', 'limit=', 'limit=101', 'limit=1&limit=2']) {
+    await request('GET', '?' + query, 400);
+  }
+  assert.equal(count.mock.callCount(), 2);
 });

@@ -47,7 +47,11 @@ export const updateProductSchema = product.partial().refine(
   data => Object.keys(data).length > 0, 'Specificare almeno un campo da modificare'
 );
 export const stockSchema = z.strictObject({ delta: z.int() });
+const positiveInteger = z.string().regex(/^[1-9]\d*$/).transform(Number);
+
 export const filtersSchema = z.strictObject({
+  page: positiveInteger.pipe(z.int().max(Math.floor(Number.MAX_SAFE_INTEGER / 100))).default(1),
+  limit: positiveInteger.pipe(z.int().max(100)).default(20),
   category: text.optional(),
   storage: storage.optional(),
   cert: text.optional(),
