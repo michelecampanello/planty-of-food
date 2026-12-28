@@ -1,3 +1,6 @@
 node_modules
 .env
 Planty-of-Food.postman_collection.json
+.vercel
+.env.*
+!.env.example

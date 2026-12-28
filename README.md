@@ -3,6 +3,14 @@
 Configurare MONGODB_URI e PORT in .env, quindi eseguire `npm ci` e `npm start`.
 Le transazioni degli ordini richiedono un replica set MongoDB o un cluster sharded.
 
+## Deploy su Vercel
+
+1. Importa il repository dalla radice con il preset Express e lascia invariate le impostazioni di build e output. [Vercel rileva Express](https://vercel.com/docs/frameworks/backend/express) in `src/app.js`.
+2. Nelle Environment Variables imposta `MONGODB_URI` con il nome del database nella URI. Usa database separati per Production e Preview. Verifica che il cluster accetti connessioni dalla rete del deployment e che l’utente possa creare indici e aggiornare i prodotti. Alla prima richiesta di ogni istanza l’app inizializza gli indici e genera gli slug mancanti. `PORT` serve solo in locale.
+3. Esegui il deploy e verifica che `GET /health` restituisca 200 e `GET /api/v1/products` legga il catalogo. Dopo una modifica alle variabili esegui un nuovo deploy.
+
+Per gli upload considera il [limite di Vercel Functions](https://vercel.com/docs/functions/limitations) di 4,5 MB per l’intera richiesta, inclusi campi e intestazioni multipart. Vercel può rispondere con 413 prima che intervenga il limite locale di 5 MiB per file.
+
 ## Autenticazione
 
 Gli endpoint hanno prefisso `/api/v1`. Usare HTTPS in produzione.
@@ -78,7 +86,7 @@ Importare `Planty-of-Food.postman_collection.json` in Postman e impostare email 
 - `npm test` esegue la suite con il test runner di Node.js.
 - `npm run test:coverage` mostra la copertura di righe, rami e funzioni dei moduli caricati in `src`.
 
-I test HTTP avviano Express su porte locali temporanee e usano le rotte dell'applicazione. Multer e Sharp processano immagini generate durante i test. Le operazioni MongoDB sono simulate. Non servono credenziali o un database attivo. Il report esclude l'avvio del processo in `src/app.js`. La suite non verifica l'esecuzione delle transazioni su un replica set reale.
+I test HTTP avviano Express su porte locali temporanee e usano le rotte dell'applicazione. Multer e Sharp processano immagini generate durante i test. Le operazioni MongoDB sono simulate. Non servono credenziali o un database attivo. Il report esclude l'avvio del processo in `scripts/start.js`. La suite non verifica l'esecuzione delle transazioni su un replica set reale.
 
 ## Validazione delle richieste
 

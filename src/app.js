@@ -1,21 +1,19 @@
-import "dotenv/config"
-import { initializeProductSlugs } from './repositories/products.repository.js';
-import { User } from './models/user.model.js';
-import { connectMongo } from './config/db.js';
+import express from 'express';
+import { ensureDatabase } from './config/initialize.js';
 import { app } from './http.js';
 
-const PORT = process.env.PORT || 3000;
+const server = express();
 
-async function start() {
-  await connectMongo();
-  await User.init();
-  await initializeProductSlugs();
-  app.listen(PORT, () => {
-    console.log(`Server in ascolto su http://localhost:${PORT}`);
-  });
-}
-
-start().catch((err) => {
-  console.error('Errore di avvio:', err);
-  process.exit(1);
+server.use(async (_req, res, next) => {
+  try {
+    await ensureDatabase();
+  } catch (error) {
+    console.error('Inizializzazione MongoDB fallita:', error.message);
+    return res.status(503).json({ error: 'Database non disponibile' });
+  }
+  next();
 });
+
+server.use(app);
+
+export default server;
